@@ -32,10 +32,25 @@ const PROXY_PORT = 3000;
 const BACKENDS = ["http://localhost:4001", "http://localhost:4002"];
 
 // ---------------------------------------------------------------------
-// TODO: Round-robin backend selection
+// Round-robin backend selection
 // ---------------------------------------------------------------------
+let currentBackendIndex = 0;
+
+/**
+ * Selects the next backend instance using round-robin scheduling.
+ * Starts with Backend 1 (index 0) on the first request and cycles
+ * sequentially through all configured backends.
+ *
+ * @returns {string} The base URL of the selected backend instance.
+ */
 function pickBackend() {
-  throw new Error("pickBackend() is not implemented yet");
+  if (!BACKENDS || BACKENDS.length === 0) {
+    throw new Error("No backend servers configured in BACKENDS pool");
+  }
+
+  const backend = BACKENDS[currentBackendIndex];
+  currentBackendIndex = (currentBackendIndex + 1) % BACKENDS.length;
+  return backend;
 }
 
 // ---------------------------------------------------------------------
