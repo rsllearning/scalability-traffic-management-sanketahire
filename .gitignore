@@ -1,0 +1,14 @@
+# Operating System Files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Node / Dependency directories
+node_modules/
+
+# Test output / temporary artifacts
+test-output/
+coverage/
