@@ -54,14 +54,60 @@ function pickBackend() {
 }
 
 // ---------------------------------------------------------------------
-// TODO: Token bucket rate limiting
+// Token bucket rate limiting configuration & state
 // ---------------------------------------------------------------------
-// Requirements: burst capacity of 5 requests per client (each client's
-// bucket starts full with 5 tokens; max capacity is also 5), refilling
-// at 1 request/second. Return true if the request should be allowed,
-// false if it should be blocked.
+const BUCKET_CAPACITY = 5;
+const REFILL_RATE_PER_SECOND = 1;
+
+/**
+ * In-memory state tracking per client.
+ * Maps clientId -> { tokens: number, lastRefillTime: number }
+ */
+const clientBuckets = new Map();
+
+/**
+ * Decides whether a request from a given client should be allowed
+ * using the continuous-time Token Bucket algorithm.
+ *
+ * Requirements:
+ * - Burst capacity: 5 requests per client (each client's bucket starts full
+ *   with 5 tokens; max capacity is also 5).
+ * - Refill rate: 1 request/second (fractional refill based on elapsed time).
+ *
+ * @param {string} clientId - Unique client identifier (e.g., client IP).
+ * @returns {boolean} True if the request is allowed, false if rate limited.
+ */
 function isAllowed(clientId) {
-  throw new Error("isAllowed() is not implemented yet");
+  const now = Date.now();
+
+  let bucket = clientBuckets.get(clientId);
+
+  if (!bucket) {
+    // New client: bucket starts full with 5 tokens
+    bucket = {
+      tokens: BUCKET_CAPACITY,
+      lastRefillTime: now,
+    };
+    clientBuckets.set(clientId, bucket);
+  } else {
+    // Refill tokens proportionally based on elapsed time
+    const elapsedSeconds = (now - bucket.lastRefillTime) / 1000;
+    const tokensToAdd = elapsedSeconds * REFILL_RATE_PER_SECOND;
+
+    if (tokensToAdd > 0) {
+      bucket.tokens = Math.min(BUCKET_CAPACITY, bucket.tokens + tokensToAdd);
+      bucket.lastRefillTime = now;
+    }
+  }
+
+  // Consume 1 token if available
+  if (bucket.tokens >= 1) {
+    bucket.tokens -= 1;
+    return true;
+  }
+
+  // Insufficient tokens -> reject request (triggers HTTP 429)
+  return false;
 }
 
 // ---------------------------------------------------------------------
